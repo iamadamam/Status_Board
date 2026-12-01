@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Import settings from another copy…** in Settings › Profiles and on the first screen of first-time setup. Choose the
+  folder of an older copy and each of its profiles (vendors, groups, theme and the rest) is added here as a new profile,
+  with its uploaded logos. Nothing in either copy is replaced or deleted.
+
+### Fixed
+
+- Uploaded logos used only by a profile that wasn't open could be deleted when the open profile loaded its logos.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added

@@ -60,6 +60,10 @@ Everything is stored next to the exe: `profiles.json` and one settings file per 
 `profile-*.json`), plus `logos\` (cached and uploaded logos). Nothing is written to AppData, Temp or the registry
 (`tools\check-footprint.ps1` verifies this). To uninstall, delete the folder.
 
+Upgrading: unzip the new version over the old folder, or into a new folder and use **Import settings from another copy…**
+(in first-time setup, or under Settings › Profiles) to bring the old copy's profiles and uploaded logos across. The old
+copy is only read. Saved API tokens only work for the same Windows user on the same PC.
+
 ## Privacy, security and network use
 
 - **Read-only, outbound GET requests** to the status pages you've chosen (and to vendor websites once, for logos), plus
@@ -108,6 +112,7 @@ src/StatusBoard.Core/   no UI, no packages
   Models.cs             statuses, incidents, results
   Config.cs             settings files, categories, DPAPI secrets
   Profiles.cs           profiles.json and one settings file per profile
+  SettingsImport.cs     importing another copy's profiles and uploaded logos
   DefaultVendors.cs     the built-in catalogue (one line per vendor)
   Http.cs               fetcher: timeouts, retries, redirect and size limits, BOM/charset decoding
   Json.cs               forgiving JSON accessors and HTML text cleanup

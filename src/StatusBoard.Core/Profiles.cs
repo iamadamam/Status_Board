@@ -37,8 +37,9 @@ public sealed class ProfileStore(string folder)
 
     public static ProfileStore NextToExecutable() => new ProfileStore(AppContext.BaseDirectory).Load();
 
-    /// <summary>Reads profiles.json, adopting an existing statusboard.json as "Default"; drops entries whose files are gone.</summary>
-    public ProfileStore Load()
+    /// <summary>Reads profiles.json, adopting an existing statusboard.json as "Default"; drops entries whose files are gone.
+    /// <paramref name="persist"/> false reads without writing the tidied index back (importing from another copy's folder).</summary>
+    public ProfileStore Load(bool persist = true)
     {
         var path = Path.Combine(Folder, IndexFile);
         try
@@ -57,8 +58,21 @@ public sealed class ProfileStore(string folder)
         if (File.Exists(legacy) && _index.Profiles.All(p => !p.File.Equals(ConfigStore.FileName, StringComparison.OrdinalIgnoreCase)))
             _index.Profiles.Insert(0, new ProfileEntry { Id = NewId(), Name = DefaultName, File = ConfigStore.FileName });
         if (Active is { } a) _index.Active = a.Id;
-        if (_index.Profiles.Count > 0) TrySave();
+        if (persist && _index.Profiles.Count > 0) TrySave();
         return this;
+    }
+
+    /// <summary>Every profile's vendor Logo settings, so pruning custom logos keeps those used by profiles that aren't active.
+    /// Null when any profile file can't be read: then nothing should be pruned.</summary>
+    public IReadOnlyList<string?>? LogoSettingsInAllProfiles()
+    {
+        var all = new List<string?>();
+        foreach (var p in _index.Profiles)
+        {
+            try { all.AddRange(ConfigStore.Deserialize(File.ReadAllText(Path.Combine(Folder, p.File))).Vendors?.Select(v => v?.Logo) ?? []); }
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException) { return null; }
+        }
+        return all;
     }
 
     public ConfigStore StoreFor(ProfileEntry p) => new(Path.Combine(Folder, p.File));

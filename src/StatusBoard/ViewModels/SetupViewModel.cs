@@ -23,9 +23,10 @@ public sealed class SetupViewModel : ObservableObject
     private string? _error;
 
     public SetupViewModel(bool firstRun, string currentTheme, Func<VendorConfig, Task<ImageSource?>> logo, Action<string?> previewTheme,
-        Func<string, AppConfig, bool> finish, Action cancel)
+        Func<string, AppConfig, bool> finish, Action cancel, Func<string, (bool Ok, string Message)>? import = null)
     {
-        (IsFirstRun, _preview, _finish, _theme) = (firstRun, previewTheme, finish, ThemeChoice.Normalise(currentTheme));
+        (IsFirstRun, _preview, _finish, _theme, _import) = (firstRun, previewTheme, finish, ThemeChoice.Normalise(currentTheme), import);
+        ImportSettingsCommand = new RelayCommand(() => { if (Services.SettingsImportDialog.PickFolder() is { } f) ImportSettings(f); }, () => _import is not null);
         foreach (var v in _config.Vendors) v.Enabled = false; // starts empty: you choose
         Vendors = _config.Vendors.Select(v => new SetupVendorViewModel(v, logo)).ToList();
         foreach (var v in Vendors) v.PropertyChanged += (_, e) =>
@@ -50,6 +51,20 @@ public sealed class SetupViewModel : ObservableObject
     }
 
     public bool IsFirstRun { get; }
+
+    // ---- Import from another copy (first run only): replaces the wizard with the other copy's profiles ----
+    private readonly Func<string, (bool Ok, string Message)>? _import;
+    public bool CanImportSettings => _import is not null;
+    public ICommand ImportSettingsCommand { get; }
+
+    /// <summary>The self-test (and the folder dialog) call this. On success the wizard closes; on failure the reason shows as the error.</summary>
+    public bool ImportSettings(string folder)
+    {
+        if (_import is null) return false;
+        var (ok, message) = _import(folder);
+        if (!ok) Error = message;
+        return ok;
+    }
     /// <summary>The progress bar: each step and whether it has been reached.</summary>
     public IReadOnlyList<StepItem> StepItems => Steps.Select((s, i) => new StepItem(s, i <= _step, i == _step)).ToList();
     public sealed record StepItem(string Name, bool Reached, bool Current);

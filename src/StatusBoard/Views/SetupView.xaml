@@ -53,6 +53,18 @@
                 <TextBlock Text="What should this profile be called?" FontSize="16" FontWeight="SemiBold"/>
                 <TextBlock Text="Your name, a team or a screen – e.g. “Service desk” or “Office TV”." Style="{StaticResource Muted}" Margin="0,4,0,12"/>
                 <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" FontSize="16" Padding="10,8" MaxLength="40" AutomationProperties.Name="Profile name"/>
+                <!-- Upgrading from another copy: bring its profiles over instead of starting from scratch -->
+                <StackPanel Margin="0,28,0,0" Visibility="{Binding CanImportSettings, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Already using Status Board?" FontWeight="SemiBold"/>
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,2,0,8" TextWrapping="Wrap"
+                               Text="Bring your vendors, groups, theme and profiles over from another copy, such as your previous version's folder."/>
+                    <Button x:Name="SetupImportButton" Style="{StaticResource SubtleButton}" Command="{Binding ImportSettingsCommand}" Padding="12,6" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8B5;" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="0,2,7,0"/>
+                            <TextBlock Text="Import settings from another copy…"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </StackPanel>
 
             <!-- 2. Vendors -->
