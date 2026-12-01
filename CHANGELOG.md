@@ -3,6 +3,25 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Tiles fill in as each vendor answers, so one slow status page no longer holds the whole board back.
+- Problem tiles show how long the outage has lasted (e.g. "for 2h 14m"), updated every minute.
+- A tile glows briefly in its new colour when its status changes. It never glows on first load or when a feed can't
+  be reached.
+- A 24-hour history strip on every tile: 48 half-hour blocks coloured by the worst status seen, kept in
+  `history.json` next to the exe.
+- Every few minutes the header clock briefly shows how far through the year we are. It can be turned off, and its
+  interval set (1–60 minutes), in Settings.
+- Obsidianite theme: violet-black with a cyan accent.
+
+### Changed
+
+- Faster startup: the release build is compiled ahead of time (ReadyToRun). The exe grows from about 118 MB to 135 MB.
+- On first launch the header says "Checking vendor status… n of N checked" until every vendor has answered.
+
 ## [1.1.0] - 2026-11-24
 
 ### Changed
