@@ -1,4 +1,4 @@
-Status Board 1.1
+Status Board 1.2
 ================
 
 A small dashboard for Windows that shows the public status of the cloud, SaaS and everyday
