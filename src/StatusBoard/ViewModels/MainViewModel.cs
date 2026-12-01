@@ -601,7 +601,10 @@ public sealed class MainViewModel : ObservableObject
     public async Task LoadLogosAsync()
     {
         _logos.Prune(_config.Vendors.Select(v => v.Id));
-        if (!IsSettingsOpen) LogoImporter.PruneUnused(_config.Vendors.Select(v => v.Logo)); // an open Settings may hold a just-uploaded logo
+        // Keep the uploaded logos any profile uses, not just this one; skip pruning if a profile file can't be read. An open Settings
+        // may hold a just-uploaded logo that isn't saved yet.
+        IReadOnlyList<string?>? used = _profiles is null ? [] : _profiles.LogoSettingsInAllProfiles();
+        if (!IsSettingsOpen && used is not null) LogoImporter.PruneUnused(used.Concat(_config.Vendors.Select(v => v.Logo)));
         await Task.WhenAll(_config.Vendors.Where(v => v.Enabled).Select(async v =>
         {
             var image = await _logos.GetAsync(v, CancellationToken.None);
@@ -619,7 +622,35 @@ public sealed class MainViewModel : ObservableObject
     private void OpenSettings()
     {
         Vendors = null;
-        Settings = new SettingsViewModel(Clone(_config), _store.Path, LogoFor, SaveSettings, () => Settings = null);
+        Settings = new SettingsViewModel(Clone(_config), _store.Path, LogoFor, SaveSettings, () => Settings = null,
+            _profiles is null ? null : ImportSettings);
+    }
+
+    /// <summary>Brings in the profiles from another copy's folder as new profiles. The board you're on stays on screen, except on
+    /// first run, where the board opens on the profile the other copy had open. Returns the message to show.</summary>
+    public (bool Ok, string Message) ImportSettings(string folder)
+    {
+        if (_profiles is null) return (false, "Profiles aren't available in this mode.");
+        try
+        {
+            var firstRun = IsSetupOpen && Setup!.IsFirstRun;
+            var result = SettingsImport.Import(folder, _profiles);
+            if (firstRun)
+            {
+                Setup = null;
+                ThemePreview?.Invoke(this, null);
+                SwitchTo(_profiles.Active!);
+                Banner = result.TokensToReenter > 0 || result.Skipped.Count > 0 ? result.Summary : null;
+            }
+            else RefreshProfileRows();
+            return (true, result.Summary);
+        }
+        catch (SettingsImportException ex) { return (false, ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            RefreshProfileRows();
+            return (false, $"Couldn't save the imported profiles next to the app ({ex.Message}). Is the folder read-only?");
+        }
     }
 
     private void OpenVendors()
@@ -670,7 +701,7 @@ public sealed class MainViewModel : ObservableObject
         if (_profiles is null) return;
         (Settings, Vendors, Selected, IsTvMode) = (null, null, null, false);
         Setup = new SetupViewModel(firstRun, _config.Theme, LogoFor, theme => ThemePreview?.Invoke(this, theme), FinishSetup,
-            () => { Setup = null; ThemePreview?.Invoke(this, null); });
+            () => { Setup = null; ThemePreview?.Invoke(this, null); }, firstRun ? ImportSettings : null);
     }
 
     private bool FinishSetup(string name, AppConfig config)

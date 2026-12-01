@@ -22,9 +22,15 @@ public sealed class SettingsViewModel : ObservableObject
     private string? _logoMessage;
     private bool _logoMessageIsError;
 
-    public SettingsViewModel(AppConfig draft, string configPath, Func<VendorConfig, Task<ImageSource?>> logo, Func<AppConfig, bool> save, Action cancel)
+    private readonly Func<string, (bool Ok, string Message)>? _import;
+    private string? _importMessage;
+    private bool _importMessageIsError;
+
+    public SettingsViewModel(AppConfig draft, string configPath, Func<VendorConfig, Task<ImageSource?>> logo, Func<AppConfig, bool> save, Action cancel,
+        Func<string, (bool Ok, string Message)>? import = null)
     {
-        (_draft, _logo, ConfigPath) = (draft, logo, configPath);
+        (_draft, _logo, ConfigPath, _import) = (draft, logo, configPath, import);
+        ImportSettingsCommand = new RelayCommand(BrowseForImport, () => _import is not null);
         (_refresh, _theme, _tray, _ticker) = (draft.RefreshIntervalMinutes, draft.Theme, draft.TrayIcon, draft.NewsTicker);
         (_yearCycle, _yearInterval) = (draft.YearProgressCycle, YearProgress.NormaliseInterval(draft.YearProgressIntervalMinutes));
 
@@ -60,6 +66,27 @@ public sealed class SettingsViewModel : ObservableObject
     public ICommand SaveCommand { get; }
     public ICommand CancelCommand { get; }
     public ICommand OpenConfigFolderCommand { get; }
+
+    // ---- Import from another copy ----
+    public bool CanImportSettings => _import is not null;
+    public ICommand ImportSettingsCommand { get; }
+    public string? ImportMessage { get => _importMessage; private set { if (Set(ref _importMessage, value)) OnPropertyChanged(nameof(HasImportMessage)); } }
+    public bool HasImportMessage => !string.IsNullOrEmpty(_importMessage);
+    public bool ImportMessageIsError { get => _importMessageIsError; private set => Set(ref _importMessageIsError, value); }
+
+    /// <summary>The self-test (and the folder dialog) call this with the other copy's folder.</summary>
+    public bool ImportSettings(string folder)
+    {
+        if (_import is null) return false;
+        var (ok, message) = _import(folder);
+        (ImportMessage, ImportMessageIsError) = (message, !ok);
+        return ok;
+    }
+
+    private void BrowseForImport()
+    {
+        if (SettingsImportDialog.PickFolder() is { } folder) ImportSettings(folder);
+    }
 
     // ---- Vendor logos ----
     public IReadOnlyList<LogoChoiceViewModel> LogoVendors { get; }

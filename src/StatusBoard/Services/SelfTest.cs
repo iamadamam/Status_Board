@@ -979,6 +979,66 @@ public sealed class SelfTest(App app, MainWindow w, MainViewModel vm, ThemeManag
                 Check("corrupt profiles.json recovers", reloaded.Profiles.Count == 1 && reloaded.Active?.File == Core.ConfigStore.FileName);
             });
 
+            await Step("Import settings from another copy", async () =>
+            {
+                // A stand-in for an older copy, inside the app folder (the self-test writes nowhere else). One profile with an uploaded logo.
+                var store = vm.ProfileStore!;
+                var oldCopy = Path.Combine(AppContext.BaseDirectory, "selftest-import-old");
+                if (Directory.Exists(oldCopy)) Directory.Delete(oldCopy, true);
+                Directory.CreateDirectory(Path.Combine(oldCopy, "logos", "custom"));
+                var oldConfig = Core.AppConfig.CreateDefault();
+                oldConfig.Theme = "Obsidianite";
+                foreach (var v in oldConfig.Vendors) v.Enabled = v.Id is "github" or "zoom";
+                oldConfig.Vendors.Single(v => v.Id == "github").Logo = "logos/custom/github-selftest.png";
+                new Core.ProfileStore(oldCopy).Load().Create("Old board", oldConfig);
+                File.WriteAllBytes(Path.Combine(oldCopy, "logos", "custom", "github-selftest.png"), Convert.FromBase64String( // a 1×1 white PNG
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg=="));
+                var logoHere = Path.Combine(LogoImporter.Dir, "github-selftest.png");
+                var activeBefore = store.Active;
+
+                vm.OpenSettingsCommand.Execute(null);
+                await Settle();
+                var settings = vm.Settings!;
+                Check("import button in settings", settings.CanImportSettings && w.SettingsView.ImportSettingsButton.IsVisible);
+                Check("this copy's own folder is refused", !settings.ImportSettings(AppContext.BaseDirectory) && settings.ImportMessageIsError
+                    && settings.ImportMessage!.Contains("own folder"), settings.ImportMessage);
+                Check("a folder without settings is refused", !settings.ImportSettings(Path.Combine(oldCopy, "logos")) && settings.ImportMessageIsError, settings.ImportMessage);
+                Check("import from the other copy", settings.ImportSettings(oldCopy) && !settings.ImportMessageIsError
+                    && settings.ImportMessage == "Imported 1 profile: Old board. Copied 1 uploaded logo.", settings.ImportMessage);
+                await Settle();
+                Check("imported profile listed, current board kept", vm.ProfileRows.Any(r => r.Name == "Old board") && store.Active == activeBefore && vm.ProfileName == activeBefore!.Name);
+                Check("uploaded logo copied", File.Exists(logoHere));
+                await Shot("20g-settings-import");
+                settings.CancelCommand.Execute(null);
+
+                vm.SwitchProfile(store.Profiles.Single(p => p.Name == "Old board"));
+                await WaitRefresh();
+                Check("imported profile has its vendors and theme", vm.Cards.Select(c => c.Id).Order().SequenceEqual(["github", "zoom"]) && theme.Current == "Obsidianite",
+                    $"{string.Join(",", vm.Cards.Select(c => c.Id))} {theme.Current}");
+                vm.SwitchProfile(activeBefore);
+                await WaitRefresh();
+                await vm.LoadLogosAsync();
+                Check("another profile's uploaded logo survives the logo clean-up", File.Exists(logoHere));
+
+                // First-time setup offers the same import, and closes when it works.
+                vm.StartSetup(firstRun: true);
+                await Settle();
+                Check("setup offers import on first run", vm.Setup!.CanImportSettings && w.SetupView.SetupImportButton.IsVisible);
+                Check("a failed import keeps the wizard open with the reason", !vm.Setup.ImportSettings(Path.Combine(oldCopy, "logos")) && vm.IsSetupOpen && vm.Setup.Error is not null);
+                Check("import from setup closes the wizard", vm.Setup.ImportSettings(oldCopy) && !vm.IsSetupOpen && store.Profiles.Count(p => p.Name.StartsWith("Old board")) == 2);
+                vm.StartSetup(firstRun: false);
+                await Settle();
+                Check("New profile doesn't offer import", !vm.Setup!.CanImportSettings && !w.SetupView.SetupImportButton.IsVisible);
+                vm.Setup.CancelCommand.Execute(null);
+
+                // Leave things as they were for the later steps.
+                foreach (var p in store.Profiles.Where(p => p.Name.StartsWith("Old board")).ToList()) vm.DeleteProfile(p);
+                vm.SwitchProfile(activeBefore);
+                await WaitRefresh();
+                Directory.Delete(oldCopy, true);
+                Check("back to one profile", store.Profiles.Count == 1 && store.Active == activeBefore);
+            });
+
             await Step("Try to break it: bad logo files", async () =>
             {
                 var dir = Path.Combine(outDir, "bad-logos");
